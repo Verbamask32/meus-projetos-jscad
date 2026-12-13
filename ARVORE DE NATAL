@@ -1,0 +1,169 @@
+const jscad = require('@jscad/modeling')
+const { cylinder, cylinderElliptic, sphere, star, cuboid, roundedCuboid, torus } = jscad.primitives
+const { translate, rotateX, rotateZ, scale } = jscad.transforms
+const { union } = jscad.booleans
+const { extrudeLinear } = jscad.extrusions
+const { hullChain } = jscad.hulls
+const { colorize } = jscad.colors
+
+const main = () => {
+  const objetos = []
+
+  // 1. Vaso Decorativo, Terra e Tronco
+  const vaso = colorize([0.65, 0.12, 0.12],
+    union(
+      translate([0, 0, 9], cylinderElliptic({ height: 18, startRadius: [14, 14], endRadius: [18, 18], segments: 32 })),
+      translate([0, 0, 18], torus({ innerRadius: 1.5, outerRadius: 18, segments: 32 }))
+    )
+  )
+
+  const terra = colorize([0.22, 0.14, 0.08],
+    translate([0, 0, 16.5], cylinder({ radius: 16.5, height: 2, segments: 24 }))
+  )
+
+  const tronco = colorize([0.4, 0.22, 0.1],
+    translate([0, 0, 26], cylinder({ radius: 7.5, height: 22, segments: 24 }))
+  )
+
+  objetos.push(vaso, terra, tronco)
+
+  // 2. Folhagem Detalhada (Camadas de galhos radiais pontudos)
+  const galhos = []
+  const numCamadas = 11
+
+  for (let c = 0; c < numCamadas; c++) {
+    const progresso = c / (numCamadas - 1)
+    const zBase = 30 + progresso * 108
+    const raioCamada = 56 * (1 - progresso * 0.84) + 6
+    const numGalhos = Math.max(6, Math.round(16 * (1 - progresso * 0.6)))
+    const rotacaoCamada = c * 0.45
+
+    // Núcleo interno da camada
+    galhos.push(
+      translate([0, 0, zBase + 4],
+        cylinderElliptic({
+          height: 16,
+          startRadius: [raioCamada * 0.55, raioCamada * 0.55],
+          endRadius: [raioCamada * 0.2, raioCamada * 0.2],
+          segments: 20
+        })
+      )
+    )
+
+    // Galhos individuais inclinados
+    for (let g = 0; g < numGalhos; g++) {
+      const angulo = (g / numGalhos) * Math.PI * 2 + rotacaoCamada
+      const compGalho = raioCamada * 0.72
+      const distCentro = raioCamada * 0.48
+
+      const galho = translate(
+        [Math.cos(angulo) * distCentro, Math.sin(angulo) * distCentro, zBase],
+        rotateZ(angulo,
+          rotateX(Math.PI / 2 + 0.22,
+            cylinderElliptic({
+              height: compGalho,
+              startRadius: [6.5 * (1 - progresso * 0.4), 5],
+              endRadius: [0.5, 0.5],
+              segments: 12
+            })
+          )
+        )
+      )
+      galhos.push(galho)
+    }
+  }
+
+  // Topo pontudo da árvore
+  galhos.push(
+    translate([0, 0, 144],
+      cylinderElliptic({ height: 18, startRadius: [8, 8], endRadius: [0.2, 0.2], segments: 16 })
+    )
+  )
+
+  objetos.push(colorize([0.08, 0.42, 0.16], union(galhos)))
+
+  // 3. Guirlanda / Festão Dourado em Espiral
+  const pontosGuirlanda = []
+  const passosGuirlanda = 90
+
+  for (let i = 0; i <= passosGuirlanda; i++) {
+    const t = i / passosGuirlanda
+    const z = 32 + t * 106
+    const angulo = t * Math.PI * 7.5
+    const raio = (55 * (1 - t * 0.84) + 5) * 0.96
+
+    pontosGuirlanda.push(
+      translate([Math.cos(angulo) * raio, Math.sin(angulo) * raio, z],
+        sphere({ radius: 1.4, segments: 8 })
+      )
+    )
+  }
+
+  objetos.push(colorize([0.95, 0.78, 0.15], hullChain(pontosGuirlanda)))
+
+  // 4. Estrela 3D no Topo
+  const estrelaFrente = star({ vertices: 5, outerRadius: 13, innerRadius: 5.5 })
+  const estrela3D = extrudeLinear({ height: 3.5 }, estrelaFrente)
+  const estrelaPos = colorize([1, 0.88, 0.15],
+    translate([0, 1.75, 158],
+      rotateX(Math.PI / 2, estrela3D)
+    )
+  )
+
+  objetos.push(estrelaPos)
+
+  // 5. Bolinhas de Natal com Suporte Metálico
+  const coresBolas = [
+    [0.88, 0.1, 0.15],  // Vermelho
+    [0.12, 0.45, 0.9],  // Azul
+    [0.92, 0.92, 0.96], // Prata
+    [0.85, 0.2, 0.65]   // Magenta
+  ]
+
+  const totalBolas = 34
+  for (let i = 0; i < totalBolas; i++) {
+    const t = i / totalBolas
+    const z = 31 + t * 102
+    const angulo = i * 1.65
+    const raio = (55 * (1 - t * 0.84) + 5) * 0.92
+
+    const x = Math.cos(angulo) * raio
+    const y = Math.sin(angulo) * raio
+    const cor = coresBolas[i % coresBolas.length]
+
+    const bola = colorize(cor, translate([x, y, z], sphere({ radius: 3, segments: 16 })))
+    const pino = colorize([0.85, 0.75, 0.2], translate([x, y, z + 3], cylinder({ radius: 0.9, height: 1.5, segments: 10 })))
+
+    objetos.push(bola, pino)
+  }
+
+  // 6. Caixas de Presente (mantendo caixa e fitas separadas para preservar as cores)
+  const adicionarPresente = (x, y, rot, larg, prof, alt, corCaixa, corFita) => {
+    const caixa = colorize(corCaixa,
+      roundedCuboid({ size: [larg, prof, alt], roundRadius: 1, segments: 12 })
+    )
+
+    const fitasELaco = colorize(corFita,
+      union(
+        cuboid({ size: [larg + 0.6, 2.5, alt + 0.6] }),
+        cuboid({ size: [2.5, prof + 0.6, alt + 0.6] }),
+        translate([2.2, 0, alt / 2 + 1.2], scale([1.4, 0.8, 0.8], torus({ innerRadius: 0.6, outerRadius: 2, segments: 12 }))),
+        translate([-2.2, 0, alt / 2 + 1.2], scale([1.4, 0.8, 0.8], torus({ innerRadius: 0.6, outerRadius: 2, segments: 12 })))
+      )
+    )
+
+    const caixaFinal = translate([x, y, alt / 2], rotateZ(rot, caixa))
+    const fitaFinal = translate([x, y, alt / 2], rotateZ(rot, fitasELaco))
+
+    objetos.push(caixaFinal, fitaFinal)
+  }
+
+  adicionarPresente(24, 16, 0.3, 18, 16, 13, [0.15, 0.35, 0.8], [1, 0.85, 0.1])     // Azul com laço dourado
+  adicionarPresente(-22, 18, -0.4, 15, 15, 11, [0.85, 0.15, 0.2], [0.95, 0.95, 0.95]) // Vermelho com laço branco
+  adicionarPresente(14, -22, 0.6, 14, 12, 9, [0.15, 0.65, 0.35], [0.9, 0.15, 0.2])    // Verde com laço vermelho
+  adicionarPresente(-18, -18, 0.15, 16, 14, 10, [0.95, 0.75, 0.15], [0.8, 0.1, 0.15]) // Dourado com laço vermelho
+
+  return objetos
+}
+
+module.exports = { main }
