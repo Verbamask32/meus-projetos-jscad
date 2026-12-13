@@ -1,0 +1,210 @@
+
+const jscad = require('@jscad/modeling')
+const { cuboid, cylinder, sphere } = jscad.primitives
+const { translate } = jscad.transforms
+const { colorize } = jscad.colors
+
+function main() {
+  let objects = []
+
+  const box = (x,y,z,sx,sy,sz,c) =>
+    colorize(c, translate([x,y,z],
+      cuboid({size:[sx,sy,sz]})))
+
+  const cyl = (x,y,z,r,h,c,segments=24) =>
+    colorize(c, translate([x,y,z],
+      cylinder({radius:r,height:h,segments})))
+
+  const ball = (x,y,z,r,c) =>
+    colorize(c, translate([x,y,z],
+      sphere({radius:r,segments:16})))
+
+  const wood = [0.36,0.19,0.09]
+  const darkWood = [0.20,0.10,0.05]
+  const blue = [0.04,0.12,0.48]
+  const lightBlue = [0.12,0.35,0.85]
+  const white = [0.92,0.92,0.90]
+  const black = [0.025,0.025,0.035]
+  const metal = [0.40,0.43,0.48]
+
+  // PISO
+  objects.push(box(0,0,-60,5000,4000,100,wood))
+
+  for(let y=-1900;y<2000;y+=220){
+    objects.push(box(0,y,-5,4950,5,8,darkWood))
+  }
+
+  // PAREDES
+  objects.push(box(0,1950,1400,5000,100,2800,[0.78,0.73,0.68]))
+  objects.push(box(-2450,0,1400,100,3900,2800,[0.78,0.73,0.68]))
+
+  objects.push(box(0,1880,70,4900,35,100,wood))
+  objects.push(box(-2380,0,70,35,3800,100,wood))
+
+  // CAMA
+  objects.push(box(1000,900,230,1800,1500,180,wood))
+  objects.push(box(1000,900,370,1750,1450,180,white))
+  objects.push(box(1000,1650,750,1900,100,900,darkWood))
+
+  for(let x of [200,1800]){
+    for(let y of [250,1550]){
+      objects.push(box(x,y,70,120,120,250,darkWood))
+    }
+  }
+
+  // TRAVESSEIROS
+  objects.push(box(550,1300,500,650,400,130,white))
+  objects.push(box(1300,1300,500,650,400,130,white))
+
+  // COBERTA
+  objects.push(box(1000,650,500,1700,900,80,blue))
+  objects.push(box(1000,250,545,1700,120,15,lightBlue))
+
+  // CRIADO-MUDO
+  objects.push(box(2100,1300,250,450,450,450,wood))
+  objects.push(box(2100,1070,300,460,20,110,metal))
+  objects.push(box(2100,1070,150,460,20,110,metal))
+
+  // ABAJUR
+  objects.push(cyl(2100,1300,550,35,180,metal))
+  objects.push(cyl(2100,1300,690,120,180,[1,0.78,0.30]))
+
+  // ESCRIVANINHA
+  objects.push(box(-1300,-1000,650,1900,750,100,wood))
+
+  for(let y of [-1250,-800]){
+    objects.push(box(-2100,y,350,400,380,600,wood))
+
+    for(let z of [180,380,580]){
+      objects.push(box(-2100,y-195,z,350,15,120,darkWood))
+      objects.push(box(-2100,y-210,z,90,25,25,metal))
+    }
+  }
+
+  for(let x of [-2150,-500]){
+    objects.push(box(x,-1000,300,90,90,600,darkWood))
+  }
+
+  // GABINETE GAMER
+  objects.push(box(-1900,-850,1050,350,500,700,black))
+  objects.push(box(-1900,-590,1050,300,15,600,[0.15,0.17,0.22]))
+
+  for(let z of [850,1050,1250]){
+    objects.push(cyl(-1900,-575,z,75,15,lightBlue))
+    objects.push(cyl(-1900,-560,z,30,17,black))
+  }
+
+  // MONITOR
+  objects.push(box(-1050,-850,1050,850,80,520,black))
+  objects.push(box(-1050,-800,1050,790,15,450,[0.08,0.18,0.40]))
+  objects.push(box(-1050,-850,750,90,120,100,metal))
+  objects.push(box(-1050,-850,680,400,250,30,black))
+
+  // TECLADO
+  objects.push(box(-1050,-1300,740,650,220,35,black))
+
+  for(let x=-1350;x<-750;x+=90){
+    for(let y=-1370;y<-1200;y+=65){
+      objects.push(box(x,y,765,55,35,8,lightBlue))
+    }
+  }
+
+  // MOUSE
+  objects.push(ball(-550,-1300,770,65,black))
+
+  // CADEIRA GAMER
+  objects.push(cyl(-500,-250,450,90,600,black))
+  objects.push(cyl(-500,-250,150,160,50,metal))
+  objects.push(box(-500,-250,600,650,650,120,black))
+  objects.push(box(-500,100,1000,650,150,850,blue))
+
+  for(let x of [-850,-150]){
+    objects.push(box(x,-250,750,100,450,80,black))
+  }
+
+  for(let x of [-750,-250]){
+    for(let y of [-500,0]){
+      objects.push(cyl(x,y,60,55,60,black))
+    }
+  }
+
+  // GUARDA-ROUPA
+  objects.push(box(2050,-1100,1150,850,650,2200,wood))
+
+  // PORTAS CORRIGIDAS
+  objects.push(box(1830,-765,1150,390,25,2100,[0.42,0.23,0.12]))
+  objects.push(box(2260,-765,1150,390,25,2100,[0.42,0.23,0.12]))
+
+  // PUXADORES
+  objects.push(box(2010,-730,1150,35,35,350,metal))
+  objects.push(box(2100,-730,1150,35,35,350,metal))
+
+  // GAVETAS
+  objects.push(box(2050,-765,200,800,25,250,darkWood))
+  objects.push(box(2050,-730,200,100,30,35,metal))
+
+  // JANELA
+  objects.push(box(-2430,800,1750,35,1500,1100,[0.30,0.55,0.80]))
+  objects.push(box(-2400,800,1750,70,1600,1200,wood))
+
+  // DIVISÓRIAS
+  objects.push(box(-2350,800,1750,80,30,1100,white))
+  objects.push(box(-2350,800,1750,80,1500,30,white))
+
+  // CORTINAS
+  objects.push(box(-2250,100,1750,120,200,1350,blue))
+  objects.push(box(-2250,1500,1750,120,200,1350,blue))
+
+  // PRATELEIRAS
+  objects.push(box(-1700,1800,1800,1100,350,80,wood))
+  objects.push(box(-1700,1800,2250,1100,350,80,wood))
+
+  // LIVROS
+  for(let i=0;i<8;i++){
+    objects.push(box(-2100+i*110,1620,1950,80,150,280,
+      [[0.7,0.1,0.1],[0.1,0.3,0.7],[0.2,0.5,0.2]][i%3]))
+  }
+
+  // CAIXA DECORATIVA
+  objects.push(box(-1800,1800,2400,250,250,250,[0.1,0.65,0.2]))
+
+  // TAPETE
+  objects.push(box(0,-1100,5,1700,1000,20,[0.12,0.16,0.25]))
+
+  for(let x of [-600,-200,200,600]){
+    objects.push(box(x,-1100,18,180,950,10,lightBlue))
+  }
+
+  // PLANTAS
+  function plant(x,y){
+    objects.push(box(x,y,150,250,250,300,white))
+    objects.push(cyl(x,y,420,25,300,[0.25,0.15,0.08]))
+
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7
+
+      objects.push(ball(
+        x+Math.cos(a)*130,
+        y+Math.sin(a)*130,
+        580+(i%3)*70,
+        100,
+        [0.12,0.42,0.16]
+      ))
+    }
+
+    objects.push(ball(x,y,700,110,[0.15,0.5,0.2]))
+  }
+
+  plant(-2200,-1600)
+  plant(2200,1500)
+
+  // QUADROS
+  for(let x of [-1500,-600,300]){
+    objects.push(box(x,1890,1900,450,30,600,darkWood))
+    objects.push(box(x,1870,1900,400,15,550,blue))
+  }
+
+  return objects
+}
+
+module.exports = { main }
