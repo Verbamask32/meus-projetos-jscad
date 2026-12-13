@@ -1,0 +1,138 @@
+
+const m = require('@jscad/modeling')
+const { sphere, cylinder } = m.primitives
+const { translate, rotate, scale } = m.transforms
+const { colorize } = m.colors
+
+// CORES
+const preto = [0.055, 0.045, 0.04, 1]
+const caramelo = [0.68, 0.34, 0.13, 1]
+const escuro = [0.01, 0.01, 0.01, 1]
+const branco = [1, 1, 1, 1]
+
+// FUNÇÃO PARA CRIAR FORMAS OVAIS
+function oval(pos, tamanho, cor) {
+  return colorize(cor,
+    translate(pos,
+      scale(tamanho,
+        sphere({ radius: 1, segments: 32 })
+      )
+    )
+  )
+}
+
+const partes = []
+
+// CORPO
+partes.push(oval([-0.25, 0, 2.65], [2.25, 0.76, 0.78], preto))
+
+// PEITO
+partes.push(oval([1.25, 0, 2.65], [0.78, 0.78, 0.98], preto))
+partes.push(oval([1.55, 0, 2.45], [0.32, 0.48, 0.62], caramelo))
+
+// PESCOÇO
+partes.push(colorize(preto,
+  translate([1.65, 0, 3.35],
+    rotate([0, -0.28, 0],
+      scale([0.52, 0.53, 1.05],
+        sphere({ radius: 1, segments: 32 })
+      )
+    )
+  )
+))
+
+// CABEÇA
+partes.push(oval([2.35, 0, 4.05], [0.78, 0.61, 0.76], preto))
+
+// FOCINHO
+partes.push(oval([3.02, 0, 3.82], [0.82, 0.40, 0.34], preto))
+partes.push(oval([3.13, 0, 3.59], [0.58, 0.34, 0.16], caramelo))
+
+// NARIZ
+partes.push(oval([3.72, 0, 3.87], [0.18, 0.25, 0.16], escuro))
+
+// MARCAS DO FOCINHO
+partes.push(oval([3.00, -0.34, 3.72], [0.48, 0.095, 0.18], caramelo))
+partes.push(oval([3.00, 0.34, 3.72], [0.48, 0.095, 0.18], caramelo))
+
+// OLHOS
+partes.push(oval([2.55, -0.55, 4.18], [0.12, 0.09, 0.12], escuro))
+partes.push(oval([2.55, 0.55, 4.18], [0.12, 0.09, 0.12], escuro))
+
+// SOBRANCELHAS
+partes.push(oval([2.55, -0.55, 4.35], [0.17, 0.08, 0.055], caramelo))
+partes.push(oval([2.55, 0.55, 4.35], [0.17, 0.08, 0.055], caramelo))
+
+// ORELHAS PONTUDAS
+partes.push(colorize(preto,
+  translate([2.02, -0.43, 4.78],
+    rotate([0.12, 0.18, 0.12],
+      scale([0.20, 0.22, 0.55],
+        sphere({ radius: 1, segments: 32 })
+      )
+    )
+  )
+))
+
+partes.push(colorize(preto,
+  translate([2.02, 0.43, 4.78],
+    rotate([-0.12, 0.18, -0.12],
+      scale([0.20, 0.22, 0.55],
+        sphere({ radius: 1, segments: 32 })
+      )
+    )
+  )
+))
+
+// PATAS
+for (const x of [-1.65, 1.15]) {
+  for (const y of [-0.57, 0.57]) {
+
+    // Pernas
+    partes.push(oval([x, y, 1.45], [0.29, 0.27, 0.88], preto))
+
+    // Articulações
+    partes.push(oval([x + 0.03, y, 0.72], [0.23, 0.23, 0.30], preto))
+
+    // Pés
+    partes.push(oval([x + 0.15, y, 0.28], [0.39, 0.30, 0.20], preto))
+
+    // Marcas caramelo
+    partes.push(oval([x + 0.04, y * 1.12, 0.78], [0.22, 0.245, 0.22], caramelo))
+  }
+}
+
+// CAUDA
+partes.push(colorize(preto,
+  translate([-2.35, 0, 2.85],
+    rotate([0, -0.75, 0],
+      cylinder({ radius: 0.11, height: 0.65, segments: 24 })
+    )
+  )
+))
+
+// OSSO BRANCO
+// Haste
+partes.push(colorize(branco,
+  translate([3.90, 0, 3.48],
+    rotate([Math.PI / 2, 0, 0],
+      cylinder({ radius: 0.105, height: 1.15, segments: 32 })
+    )
+  )
+))
+
+// Quatro pontas
+for (const y of [-0.62, 0.62]) {
+  for (const z of [-0.10, 0.10]) {
+    partes.push(
+      oval([3.90, y, 3.48 + z], [0.17, 0.17, 0.17], branco)
+    )
+  }
+}
+
+// MODELO FINAL
+function main() {
+  return partes
+}
+
+module.exports = { main }
