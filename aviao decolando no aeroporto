@@ -1,0 +1,199 @@
+
+const { ellipsoid, cuboid, cylinder } = require('@jscad/modeling').primitives;
+const { colorize } = require('@jscad/modeling').colors;
+const { translate, rotateY } = require('@jscad/modeling').transforms;
+
+const white = [0.91, 0.94, 0.97, 1];
+const navy = [0.025, 0.07, 0.20, 1];
+const glass = [0.015, 0.055, 0.12, 1];
+const red = [0.85, 0.035, 0.045, 1];
+const metal = [0.36, 0.42, 0.50, 1];
+const asphalt = [0.16, 0.18, 0.21, 1];
+const grass = [0.12, 0.28, 0.13, 1];
+
+const plane = [];
+const airport = [];
+
+function addTo(target, shape, color) {
+  target.push(colorize(color, shape));
+}
+
+function ball(target, x, y, z, sx, sy, sz, color) {
+  addTo(target, ellipsoid({
+    center: [x, y, z],
+    radius: [sx, sy, sz],
+    segments: 40
+  }), color);
+}
+
+function block(target, x, y, z, sx, sy, sz, color) {
+  addTo(target, cuboid({
+    center: [x, y, z],
+    size: [sx, sy, sz]
+  }), color);
+}
+
+// =====================================
+// AVIÃO
+// =====================================
+
+// Fuselagem
+ball(plane, -0.15, 0, 6, 4.95, 0.43, 0.43, white);
+
+// Bico aerodinâmico
+ball(plane, 4.05, 0, 6, 1.15, 0.34, 0.34, white);
+ball(plane, 4.85, 0, 6, 0.65, 0.25, 0.25, white);
+ball(plane, 5.25, 0, 6, 0.25, 0.13, 0.13, white);
+
+// Para-brisa
+ball(plane, 3.55, 0, 6.32, 0.48, 0.29, 0.12, navy);
+
+// Asas
+block(plane, -0.45, 0, 5.82, 2.0, 9.0, 0.16, navy);
+block(plane, -0.45, 0, 5.94, 1.75, 8.6, 0.08, white);
+
+// Pontas vermelhas
+block(plane, -0.45, -4.48, 5.94, 0.75, 0.30, 0.12, red);
+block(plane, -0.45, 4.48, 5.94, 0.75, 0.30, 0.12, red);
+
+// Motores
+for (const side of [-1, 1]) {
+  const engine = cylinder({
+    height: 1.35,
+    radius: 0.36,
+    segments: 40
+  });
+
+  addTo(
+    plane,
+    translate([-0.25, side * 2.55, 5.43],
+      rotateY(Math.PI / 2, engine)),
+    metal
+  );
+
+  ball(plane, 0.44, side * 2.55, 5.43,
+    0.12, 0.29, 0.29, glass);
+
+  ball(plane, -0.92, side * 2.55, 5.43,
+    0.13, 0.37, 0.37, navy);
+}
+
+// Cauda
+block(plane, -4.05, 0, 6, 0.85, 2.7, 0.12, navy);
+block(plane, -4.25, 0, 6.72, 0.85, 0.18, 1.55, navy);
+block(plane, -4.25, 0, 7.48, 0.85, 0.20, 0.10, red);
+
+// Janelas
+for (let x = -2.9; x <= 2.5; x += 0.48) {
+  ball(plane, x, -0.405, 6.08,
+    0.105, 0.045, 0.105, glass);
+
+  ball(plane, x, 0.405, 6.08,
+    0.105, 0.045, 0.105, glass);
+}
+
+// =====================================
+// AEROPORTO E PISTA
+// =====================================
+
+// Terreno
+block(airport, 0, 0, -0.48, 42, 25, 0.35, grass);
+
+// Asfalto da pista
+block(airport, 0, 0, -0.27, 34, 9, 0.12, asphalt);
+
+// Faixas laterais
+block(airport, 0, -4.15, -0.195, 33.2, 0.12, 0.025, white);
+block(airport, 0, 4.15, -0.195, 33.2, 0.12, 0.025, white);
+
+// Linha central tracejada
+for (let x = -14; x <= 14; x += 3) {
+  block(airport, x, 0, -0.19, 1.5, 0.16, 0.025, white);
+}
+
+// Marcações das extremidades
+for (let side of [-1, 1]) {
+  for (let y of [-2.7, -1.8, -0.9, 0.9, 1.8, 2.7]) {
+    block(airport, side * 15.4, y, -0.19,
+      1.2, 0.32, 0.025, white);
+  }
+}
+
+// Luzes laterais
+for (let x = -15; x <= 15; x += 3) {
+  for (let side of [-1, 1]) {
+    ball(airport, x, side * 4.42, -0.12,
+      0.09, 0.09, 0.07, white);
+  }
+}
+
+// Área de taxiamento
+block(airport, -1, 7.0, -0.28, 24, 2.0, 0.10, asphalt);
+block(airport, -1, 7.0, -0.21, 22, 0.10, 0.025, red);
+
+// =====================================
+// TORRE DE COMANDO
+// =====================================
+
+// Posição da torre
+const tx = 15;
+const ty = 8;
+
+// Base
+block(airport, tx, ty, 0.05, 3.2, 3.2, 0.7, white);
+
+// Corpo alto da torre
+block(airport, tx, ty, 3.0, 1.9, 1.9, 5.3, white);
+
+// Faixa azul na estrutura
+block(airport, tx, ty, 1.0, 1.94, 1.94, 0.25, navy);
+
+// Cabine de observação
+// Quatro painéis escuros formam as janelas panorâmicas.
+block(airport, tx, ty - 1.15, 6.05, 3.7, 0.12, 1.15, glass);
+block(airport, tx, ty + 1.15, 6.05, 3.7, 0.12, 1.15, glass);
+block(airport, tx - 1.8, ty, 6.05, 0.12, 2.2, 1.15, glass);
+block(airport, tx + 1.8, ty, 6.05, 0.12, 2.2, 1.15, glass);
+
+// Molduras brancas da cabine
+for (let x of [-1.8, -0.9, 0, 0.9, 1.8]) {
+  block(airport, tx + x, ty - 1.23, 6.05, 0.10, 0.10, 1.25, white);
+  block(airport, tx + x, ty + 1.23, 6.05, 0.10, 0.10, 1.25, white);
+}
+
+for (let y of [-1.1, 0, 1.1]) {
+  block(airport, tx - 1.87, ty + y, 6.05, 0.10, 0.10, 1.25, white);
+  block(airport, tx + 1.87, ty + y, 6.05, 0.10, 0.10, 1.25, white);
+}
+
+// Piso e teto da cabine
+block(airport, tx, ty, 5.45, 4.0, 2.65, 0.18, white);
+block(airport, tx, ty, 6.68, 4.15, 2.8, 0.20, navy);
+
+// Antena no teto
+block(airport, tx, ty, 7.15, 0.10, 0.10, 0.85, metal);
+
+// Pequena antena lateral
+block(airport, tx + 1.5, ty, 7.05, 0.10, 0.10, 0.55, metal);
+
+// Luz vermelha de sinalização
+ball(airport, tx, ty, 7.68, 0.18, 0.18, 0.16, red);
+
+// Detalhe na entrada da torre
+block(airport, tx, ty - 0.98, 0.65, 0.65, 0.06, 1.2, navy);
+
+// Pequenas janelas na parte inferior
+for (let z of [1.5, 2.4, 3.3, 4.2]) {
+  block(airport, tx, ty - 0.97, z, 0.65, 0.06, 0.35, glass);
+}
+
+// =====================================
+// POSICIONAMENTO FINAL
+// =====================================
+
+function main() {
+  const flyingPlane = plane.map(part => rotateY(-0.10, part));
+  return [...airport, ...flyingPlane];
+}
+
+module.exports = { main };
