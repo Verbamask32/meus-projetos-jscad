@@ -1,0 +1,314 @@
+const jscad = require('@jscad/modeling')
+const { cylinder, cylinderElliptic, cuboid, roundedCuboid, torus, sphere, star } = jscad.primitives
+const { translate, rotateX, rotateY, rotateZ, scale } = jscad.transforms
+const { union, subtract } = jscad.booleans
+const { extrudeLinear } = jscad.extrusions
+const { hullChain } = jscad.hulls
+const { colorize } = jscad.colors
+
+const main = () => {
+  const cena = []
+
+  // Altura da base do pedestal: espessura de 6 -> centro em 3 (base inferior em z = 0)
+  // Pilares do pedestal vão de z = 6 até z = 30 (altura 24, centro em 18)
+  // Centro do eixo do motor fica em z = 67 para apoiar firmemente nos pilares
+  const alturaBase = 6
+  const alturaPilar = 24
+  const zEixo = alturaBase + alturaPilar + 37 // 67
+
+  const elevar = (obj) => translate([0, 0, zEixo], obj)
+
+  // =========================================================================
+  // PALETA DE MATERIAIS METÁLICOS
+  // =========================================================================
+  const corTitanio = [0.68, 0.72, 0.76]
+  const corAcoEscuro = [0.25, 0.28, 0.32]
+  const corCobre = [0.85, 0.45, 0.2]
+  const corOuroTermico = [0.92, 0.72, 0.18]
+  const corCarcacaAzul = [0.16, 0.28, 0.42]
+  const corFogo = [1.0, 0.35, 0.05]
+
+  // =========================================================================
+  // 1. EIXO CENTRAL DE TRANSMISSÃO E CONE AERODINÂMICO (SPINNER)
+  // =========================================================================
+  const spinner = elevar(
+    colorize(corAcoEscuro,
+      translate([-88, 0, 0],
+        rotateY(-Math.PI / 2,
+          cylinderElliptic({
+            height: 26,
+            startRadius: [15, 15],
+            endRadius: [0.5, 0.5],
+            segments: 32
+          })
+        )
+      )
+    )
+  )
+
+  const espiralSpinner = elevar(
+    colorize([0.95, 0.95, 0.95],
+      translate([-92, 0, 0],
+        rotateY(-Math.PI / 2,
+          torus({ innerRadius: 0.7, outerRadius: 7.5, segments: 24 })
+        )
+      )
+    )
+  )
+
+  const eixoPrincipal = elevar(
+    colorize(corTitanio,
+      rotateY(Math.PI / 2,
+        union(
+          cylinder({ radius: 7, height: 185, segments: 28 }),
+          translate([0, 0, -35], cylinder({ radius: 11, height: 45, segments: 28 })),
+          translate([0, 0, 48], cylinder({ radius: 10, height: 40, segments: 28 }))
+        )
+      )
+    )
+  )
+
+  cena.push(spinner, espiralSpinner, eixoPrincipal)
+
+  // =========================================================================
+  // 2. GERADOR PROCEDURAL DE ESTÁGIOS DE COMPRESSOR E TURBINA (PÁS TORCIDAS)
+  // =========================================================================
+  const criarEstagioRotor = (posX, raioCubo, raioPonta, numPas, anguloTorcao, espessuraPa, corCubo, corPas) => {
+    const cubo = elevar(
+      colorize(corCubo,
+        translate([posX, 0, 0],
+          rotateY(Math.PI / 2,
+            cylinder({ radius: raioCubo, height: 7, segments: 32 })
+          )
+        )
+      )
+    )
+
+    const comprimentoPa = raioPonta - raioCubo
+    const larguraPa = ((2 * Math.PI * raioCubo) / numPas) * 0.78
+
+    const perfil2D = scale([1, espessuraPa / larguraPa],
+      star({ vertices: 2, outerRadius: larguraPa / 2, innerRadius: larguraPa * 0.22 })
+    )
+    const paBase = extrudeLinear({
+      height: comprimentoPa,
+      twistAngle: anguloTorcao,
+      twistSteps: 8
+    }, perfil2D)
+
+    const conjuntoPas = []
+    for (let i = 0; i < numPas; i++) {
+      const angulo = (i / numPas) * Math.PI * 2
+      const paPosicionada = elevar(
+        translate([posX, 0, 0],
+          rotateX(angulo,
+            translate([0, 0, raioCubo - 0.5],
+              rotateZ(0.45, paBase)
+            )
+          )
+        )
+      )
+      conjuntoPas.push(paPosicionada)
+    }
+
+    return [cubo, colorize(corPas, union(conjuntoPas))]
+  }
+
+  // Fan Frontal
+  cena.push(...criarEstagioRotor(-68, 15, 42, 18, 0.55, 1.4, corAcoEscuro, corTitanio))
+
+  // Compressor (5 estágios)
+  const estagiosCompressor = [
+    { x: -50, rCubo: 15, rPonta: 36, pas: 22 },
+    { x: -38, rCubo: 16, rPonta: 33.5, pas: 24 },
+    { x: -27, rCubo: 17, rPonta: 31, pas: 26 },
+    { x: -17, rCubo: 18, rPonta: 28.5, pas: 28 },
+    { x: -8,  rCubo: 19, rPonta: 26.5, pas: 30 }
+  ]
+
+  estagiosCompressor.forEach((est, idx) => {
+    const cor = idx % 2 === 0 ? corTitanio : [0.55, 0.6, 0.66]
+    cena.push(...criarEstagioRotor(est.x, est.rCubo, est.rPonta, est.pas, 0.45, 1.0, corAcoEscuro, cor))
+  })
+
+  // Turbina (3 estágios)
+  const estagiosTurbina = [
+    { x: 42, rCubo: 16, rPonta: 27.5, pas: 26 },
+    { x: 54, rCubo: 15, rPonta: 31, pas: 24 },
+    { x: 67, rCubo: 14, rPonta: 34.5, pas: 20 }
+  ]
+
+  estagiosTurbina.forEach((est) => {
+    cena.push(...criarEstagioRotor(est.x, est.rCubo, est.rPonta, est.pas, -0.5, 1.1, corAcoEscuro, corOuroTermico))
+  })
+
+  // =========================================================================
+  // 3. CÂMARA DE COMBUSTÃO ANELAR COM INJETORES E NÚCLEO DE PLASMA
+  // =========================================================================
+  const camarasCombustao = []
+  const tubosInjetores = []
+  const nucleoChama = []
+  const numQueimadores = 10
+
+  for (let i = 0; i < numQueimadores; i++) {
+    const angulo = (i / numQueimadores) * Math.PI * 2
+    if (Math.sin(angulo) < -0.35 && Math.cos(angulo) > -0.2) continue
+
+    const raioAnel = 23
+    const y = Math.cos(angulo) * raioAnel
+    const z = Math.sin(angulo) * raioAnel
+
+    camarasCombustao.push(
+      elevar(
+        translate([16, y, z],
+          rotateY(Math.PI / 2,
+            cylinderElliptic({
+              height: 30,
+              startRadius: [5.2, 5.2],
+              endRadius: [4.2, 4.2],
+              segments: 16
+            })
+          )
+        )
+      )
+    )
+
+    tubosInjetores.push(
+      elevar(
+        translate([0, y, z],
+          rotateX(angulo,
+            translate([0, 0, 5],
+              cylinder({ radius: 1.1, height: 10, segments: 12 })
+            )
+          )
+        )
+      )
+    )
+
+    nucleoChama.push(
+      elevar(
+        translate([18, y, z],
+          scale([2.6, 0.7, 0.7], sphere({ radius: 4, segments: 12 }))
+        )
+      )
+    )
+  }
+
+  cena.push(
+    colorize(corCobre, union(tubosInjetores)),
+    colorize([0.45, 0.42, 0.4], union(camarasCombustao)),
+    colorize(corFogo, union(nucleoChama))
+  )
+
+  // =========================================================================
+  // 4. CARCAÇA EXTERNA (NACELLE) COM CORTE TÉCNICO (CUTAWAY)
+  // =========================================================================
+  const cilindroExterno = rotateY(Math.PI / 2,
+    cylinderElliptic({
+      height: 168,
+      startRadius: [49, 49],
+      endRadius: [41, 41],
+      segments: 48
+    })
+  )
+
+  const cilindroInterno = rotateY(Math.PI / 2,
+    cylinderElliptic({
+      height: 172,
+      startRadius: [44.8, 44.8],
+      endRadius: [36.8, 36.8],
+      segments: 48
+    })
+  )
+
+  const blocoCorte = translate([5, -35, 35],
+    cuboid({ size: [185, 70, 70] })
+  )
+
+  const carcacaSeccionada = elevar(
+    colorize(corCarcacaAzul,
+      subtract(
+        subtract(cilindroExterno, cilindroInterno),
+        blocoCorte
+      )
+    )
+  )
+
+  const anelEntrada = elevar(
+    colorize(corTitanio,
+      subtract(
+        translate([-84, 0, 0],
+          rotateY(Math.PI / 2, torus({ innerRadius: 2.3, outerRadius: 47, segments: 40 }))
+        ),
+        blocoCorte
+      )
+    )
+  )
+
+  const bocalExaustao = elevar(
+    colorize(corAcoEscuro,
+      subtract(
+        translate([88, 0, 0],
+          rotateY(Math.PI / 2,
+            subtract(
+              cylinderElliptic({ height: 22, startRadius: [41, 41], endRadius: [31, 31], segments: 40 }),
+              cylinderElliptic({ height: 24, startRadius: [38, 38], endRadius: [28, 28], segments: 40 })
+            )
+          )
+        ),
+        blocoCorte
+      )
+    )
+  )
+
+  cena.push(carcacaSeccionada, anelEntrada, bocalExaustao)
+
+  // =========================================================================
+  // 5. TUBULAÇÕES HIDRÁULICAS EXTERNAS E CABEAMENTO (HULLCHAIN)
+  // =========================================================================
+  const criarTuboExterno = (anguloBase, raioOffset, corTubo) => {
+    const pontos = []
+    for (let x = -55; x <= 65; x += 15) {
+      const ang = anguloBase + Math.sin(x * 0.05) * 0.15
+      const r = 49.5 - ((x + 84) / 168) * 7.5 + raioOffset
+      pontos.push(
+        elevar(
+          translate([x, Math.cos(ang) * r, Math.sin(ang) * r],
+            sphere({ radius: 1.1, segments: 8 })
+          )
+        )
+      )
+    }
+    return colorize(corTubo, hullChain(pontos))
+  }
+
+  cena.push(
+    criarTuboExterno(0.2, 0.5, corCobre),
+    criarTuboExterno(0.32, 0.5, corOuroTermico),
+    criarTuboExterno(-1.8, 0.5, corTitanio),
+    criarTuboExterno(-1.95, 0.5, corCobre)
+  )
+
+  // =========================================================================
+  // 6. PEDESTAL DE EXIBIÇÃO APOIADO EM Z = 0
+  // =========================================================================
+  const basePedestal = colorize(corAcoEscuro,
+    union(
+      translate([0, 0, alturaBase / 2],
+        roundedCuboid({ size: [120, 62, alturaBase], roundRadius: 2, segments: 12 })
+      ),
+      translate([-35, 0, alturaBase + alturaPilar / 2],
+        cuboid({ size: [10, 18, alturaPilar + 15] })
+      ),
+      translate([35, 0, alturaBase + alturaPilar / 2],
+        cuboid({ size: [10, 18, alturaPilar + 15] })
+      )
+    )
+  )
+
+  cena.push(basePedestal)
+
+  return cena
+}
+
+module.exports = { main }
